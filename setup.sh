@@ -22,10 +22,32 @@ if os.path.exists(path):
 else:
     cfg = {}
 
+# 1. statusLine
 cfg["statusLine"] = {
     "type": "command",
     "command": f"bash \"{os.path.expanduser('~/.claude/statusline.sh')}\""
 }
+
+# 2. PreToolUse hook — 注入 rate limit 警告，讓 Claude 自動呼叫 ScheduleWakeup
+hook_cmd = (
+    "python3 ~/.claude/loop-guard.py | grep -q '^LOW' && "
+    "echo '⚠️ RATE LIMIT: 5h 額度不足 2%，請立即呼叫 ScheduleWakeup 暫停工作，"
+    "delay = resets_at - now + 60（秒），重置後自動續跑' || true"
+)
+
+new_hook = {"type": "command", "command": hook_cmd, "timeout": 5}
+
+hooks = cfg.setdefault("hooks", {})
+pre = hooks.setdefault("PreToolUse", [])
+
+# 檢查是否已安裝（避免重複）
+already = any(
+    any(h.get("command", "").startswith("python3 ~/.claude/loop-guard.py")
+        for h in group.get("hooks", []))
+    for group in pre
+)
+if not already:
+    pre.append({"hooks": [new_hook]})
 
 with open(path, "w") as f:
     json.dump(cfg, f, indent=2, ensure_ascii=False)
@@ -34,9 +56,6 @@ print("  settings.json updated")
 PYEOF
 
 echo ""
-echo "Done. Restart Claude Code to see the statusline."
-echo ""
-echo "Auto-resume usage (paste at the top of each /loop iteration):"
-echo '  result=$(python3 ~/.claude/loop-guard.py)'
-echo '  # LOW → read delay field, call ScheduleWakeup(delaySeconds=<delay>)'
-echo '  # OK  → continue working'
+echo "Done. Restart Claude Code to activate:"
+echo "  - Chinese statusline with model colors + quota symbols"
+echo "  - Auto-resume hook: Claude will call ScheduleWakeup when 5h quota < 2%"

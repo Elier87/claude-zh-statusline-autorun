@@ -25,36 +25,36 @@ bash setup.sh
 
 ---
 
-## 自動續跑（Auto-resume）
+## 自動續跑（永久生效，不需 /loop）
 
-適用於長時間 `/loop` 任務。`statusline.sh` 每次回應後自動將 rate limit 狀態寫入 `~/.claude/rate_limit_state.json`。
+`setup.sh` 會在 `settings.json` 安裝一個 `PreToolUse` hook。  
+**效果：任何 Claude session、任何任務，只要 5h 額度低於 2%，Claude 就會自動暫停並排定重置後續跑。**
 
-在 `/loop` 任務每輪開頭加入以下指令：
+### 運作原理
 
 ```
-每輪開始前先執行 rate limit 檢查：
-  result=$(python3 ~/.claude/loop-guard.py)
-  若結果以 LOW 開頭，取第三欄為 delay 秒數，
-  呼叫 ScheduleWakeup(delaySeconds=<delay>)，
-  輸出「⏸ 額度不足 X%，排定 Xh Xm 後喚醒」，停止本輪。
-  若結果以 OK 開頭，繼續正常工作。
+每次 Claude 使用工具前
+  → hook 執行 loop-guard.py
+  → 額度正常（≥2%）：靜默，不消耗 token
+  → 額度不足（<2%）：注入警告訊息進 Claude context
+       Claude 讀到警告 → 呼叫 ScheduleWakeup(delay = resets_at - now + 60s)
+       → 精確在重置後 1 分鐘自動喚醒繼續工作
 ```
 
-**loop-guard.py 輸出：**
+### 手動使用 loop-guard.py
+
+```bash
+python3 ~/.claude/loop-guard.py        # 預設閾值 2%
+python3 ~/.claude/loop-guard.py 5      # 自訂閾值 5%
+```
+
+輸出格式：
 
 | 狀況 | 輸出範例 | 說明 |
 |------|----------|------|
 | 正常 | `OK\t65` | 65% 剩餘，繼續 |
 | 不足 | `LOW\t1\t14460\t4\t1` | 1% 剩餘，14460s 後喚醒（4h1m）|
 | 錯誤 | `ERR\tstate file not found` | statusline 尚未執行過 |
-
-ScheduleWakeup delay = `resets_at − now + 60s`，重置後 1 分鐘恢復工作。
-
-自訂閾值（預設 2%）：
-
-```bash
-python3 ~/.claude/loop-guard.py 5   # 5% 以下才暫停
-```
 
 ---
 
@@ -63,5 +63,5 @@ python3 ~/.claude/loop-guard.py 5   # 5% 以下才暫停
 | 檔案 | 用途 |
 |------|------|
 | `statusline.sh` | 主狀態列腳本，同時寫入 `~/.claude/rate_limit_state.json` |
-| `loop-guard.py` | 在 `/loop` 任務中讀取 rate limit 狀態 |
-| `setup.sh` | 安裝腳本，複製檔案並更新 `settings.json` |
+| `loop-guard.py` | 讀取 rate limit 狀態，輸出 OK / LOW |
+| `setup.sh` | 一鍵安裝：複製檔案、設定 statusLine、安裝 PreToolUse hook |
