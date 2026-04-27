@@ -16,7 +16,7 @@ Claude Sonnet 4.6 (200K context) · 專案 my-project ↘ main · 已跑 1時19�
 ## 安裝
 
 ```bash
-git clone https://github.com/<your-username>/claude-zh-statusline
+git clone https://github.com/<your-username>/claude-zh-statusline-autorun
 cd claude-zh-statusline
 bash setup.sh
 ```
