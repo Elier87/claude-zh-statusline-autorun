@@ -10,6 +10,14 @@ cp statusline.sh  "$CLAUDE_DIR/statusline.sh"
 cp loop-guard.py  "$CLAUDE_DIR/loop-guard.py"
 chmod +x "$CLAUDE_DIR/statusline.sh"
 
+echo "==> 安裝 claude-switch..."
+mkdir -p "$HOME/.local/bin"
+cp claude-switch "$HOME/.local/bin/claude-switch"
+chmod +x "$HOME/.local/bin/claude-switch"
+if ! echo "$PATH" | grep -q "$HOME/.local/bin"; then
+  echo "  ⚠️  請確認 ~/.local/bin 已在 PATH 中（如尚未加入，請在 ~/.bashrc 加上：export PATH=\"\$HOME/.local/bin:\$PATH\"）"
+fi
+
 echo "==> 更新 settings.json..."
 python3 - "$SETTINGS" <<'PYEOF'
 import json, sys, os
@@ -59,3 +67,4 @@ echo ""
 echo "Done. Restart Claude Code to activate:"
 echo "  - Chinese statusline with model colors + quota symbols"
 echo "  - Auto-resume hook: Claude will call ScheduleWakeup when 5h quota < 2%"
+echo "  - claude-switch: multi-account switcher (save / use / list / delete / rename)"

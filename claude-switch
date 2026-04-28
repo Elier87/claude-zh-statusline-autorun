@@ -1,0 +1,100 @@
+#!/bin/bash
+# Claude Code 帳號切換工具
+# 用法：
+#   claude-switch save <名稱>          儲存目前帳號為指定名稱
+#   claude-switch use  <名稱>          切換到指定帳號
+#   claude-switch list                 列出所有已儲存的帳號
+#   claude-switch delete <名稱>        刪除指定帳號
+#   claude-switch rename <舊名> <新名> 重新命名帳號
+
+PROFILES_DIR="$HOME/.claude/profiles"
+CREDENTIALS="$HOME/.claude/.credentials.json"
+
+mkdir -p "$PROFILES_DIR"
+
+case "$1" in
+  save)
+    if [ ! -f "$CREDENTIALS" ]; then
+      echo "錯誤：找不到 credentials 檔案，請先執行 claude auth login"
+      exit 1
+    fi
+    if [ -z "$2" ]; then
+      NAME=$(claude auth status 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin).get('email',''))" 2>/dev/null)
+      if [ -z "$NAME" ]; then
+        echo "錯誤：無法自動取得帳號名稱，請手動指定：claude-switch save <名稱>"
+        exit 1
+      fi
+    else
+      NAME="$2"
+    fi
+    cp "$CREDENTIALS" "$PROFILES_DIR/$NAME.json"
+    echo "已儲存帳號：$NAME"
+    ;;
+
+  use)
+    if [ -z "$2" ]; then
+      echo "用法：claude-switch use <名稱>"
+      exit 1
+    fi
+    if [ ! -f "$PROFILES_DIR/$2.json" ]; then
+      echo "錯誤：找不到帳號「$2」，請先執行 claude-switch save $2"
+      exit 1
+    fi
+    cp "$PROFILES_DIR/$2.json" "$CREDENTIALS"
+    echo "已切換到帳號：$2"
+    ;;
+
+  list)
+    echo "已儲存的帳號："
+    if ls "$PROFILES_DIR"/*.json 2>/dev/null | grep -q .; then
+      for f in "$PROFILES_DIR"/*.json; do
+        name=$(basename "$f" .json)
+        modified=$(date -r "$f" "+%Y-%m-%d %H:%M")
+        echo "  $name  (更新：$modified)"
+      done
+    else
+      echo "  （尚無儲存的帳號）"
+    fi
+    ;;
+
+  delete)
+    if [ -z "$2" ]; then
+      echo "用法：claude-switch delete <名稱>"
+      exit 1
+    fi
+    if [ ! -f "$PROFILES_DIR/$2.json" ]; then
+      echo "錯誤：找不到帳號「$2」"
+      exit 1
+    fi
+    rm "$PROFILES_DIR/$2.json"
+    echo "已刪除帳號：$2"
+    ;;
+
+  rename)
+    if [ -z "$2" ] || [ -z "$3" ]; then
+      echo "用法：claude-switch rename <舊名稱> <新名稱>"
+      exit 1
+    fi
+    if [ ! -f "$PROFILES_DIR/$2.json" ]; then
+      echo "錯誤：找不到帳號「$2」"
+      exit 1
+    fi
+    if [ -f "$PROFILES_DIR/$3.json" ]; then
+      echo "錯誤：帳號「$3」已存在"
+      exit 1
+    fi
+    mv "$PROFILES_DIR/$2.json" "$PROFILES_DIR/$3.json"
+    echo "已將帳號「$2」重新命名為「$3」"
+    ;;
+
+  *)
+    echo "Claude Code 帳號切換工具"
+    echo ""
+    echo "用法："
+    echo "  claude-switch save <名稱>              儲存目前登入帳號"
+    echo "  claude-switch use  <名稱>              切換到指定帳號"
+    echo "  claude-switch list                     列出所有帳號"
+    echo "  claude-switch delete <名稱>            刪除帳號"
+    echo "  claude-switch rename <舊名稱> <新名稱>   重新命名帳號"
+    ;;
+esac

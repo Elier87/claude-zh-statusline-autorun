@@ -61,6 +61,25 @@ def countdown(epoch) -> str:
     m = rem // 60
     return f"{h}時{m}分" if h > 0 else f"{m}分"
 
+# ── 0. Current account nickname ─────────────────────────────────────────────
+part0 = ""
+try:
+    cred_path = os.path.expanduser("~/.claude/.credentials.json")
+    profiles_dir = os.path.expanduser("~/.claude/profiles")
+    with open(cred_path) as f:
+        current_token = json.load(f).get("claudeAiOauth", {}).get("accessToken", "")
+    if current_token and os.path.isdir(profiles_dir):
+        for fname in os.listdir(profiles_dir):
+            if not fname.endswith(".json"):
+                continue
+            with open(os.path.join(profiles_dir, fname)) as f:
+                token = json.load(f).get("claudeAiOauth", {}).get("accessToken", "")
+            if token == current_token:
+                part0 = f"\033[33m{fname[:-5]}{R}"
+                break
+except Exception:
+    pass
+
 # ── 1. Model + context size ─────────────────────────────────────────────────
 model   = g(data, "model", "display_name", default="Claude")
 ctx_raw = g(data, "context_window", "context_window_size", default=0)
@@ -169,6 +188,6 @@ try:
 except Exception:
     pass
 
-parts = [p for p in [part1, part2, part3, part4, part5, part6] if p]
+parts = [p for p in [part0, part1, part2, part3, part4, part5, part6] if p]
 print(" · ".join(parts), end="")
 PYEOF
